@@ -130,7 +130,7 @@
             });
 
             const loads = cards.map((card, i) =>
-                fetch('/random-dilbert-local?_=' + Date.now() + '_' + i)
+                fetch('/random-image?_=' + Date.now() + '_' + i)
                     .then(resp => {
                         if (!resp.ok) throw new Error();
                         const filename = decodeURIComponent(resp.headers.get('X-Filename') || '')

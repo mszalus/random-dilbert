@@ -1,4 +1,4 @@
-package com.mszalus.dilbert;
+package com.mszalus.randomimage;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class RandomDilbertApplicationTest {
+class RandomImageApplicationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -24,8 +24,8 @@ class RandomDilbertApplicationTest {
     }
 
     @Test
-    void randomDilbertLocal_returns200WithGif() throws Exception {
-        mockMvc.perform(get("/random-dilbert-local"))
+    void randomImage_returns200WithGif() throws Exception {
+        mockMvc.perform(get("/random-image"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.IMAGE_GIF));
     }
@@ -47,7 +47,7 @@ class RandomDilbertApplicationTest {
     void index_containsGalleryAndApiEndpoint() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(content().string(containsString("id=\"gallery\"")))
-                .andExpect(content().string(containsString("/random-dilbert-local")));
+                .andExpect(content().string(containsString("/random-image")));
     }
 
     @Test

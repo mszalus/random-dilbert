@@ -1,4 +1,4 @@
-package com.mszalus.dilbert;
+package com.mszalus.randomimage;
 
 import jakarta.annotation.PostConstruct;
 import org.springframework.core.io.Resource;
@@ -14,13 +14,13 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 @RestController
-public class LocalDilbertController {
+public class RandomImageController {
 
     static final String IMAGE_PATTERN = "classpath:dilbert/**/*.gif";
 
     private final ResourceCache cache;
 
-    public LocalDilbertController(ResourceCache cache) {
+    public RandomImageController(ResourceCache cache) {
         this.cache = cache;
     }
 
@@ -29,8 +29,8 @@ public class LocalDilbertController {
         cache.load(IMAGE_PATTERN);
     }
 
-    @GetMapping("/random-dilbert-local")
-    public ResponseEntity<Resource> getRandomLocalDilbert() {
+    @GetMapping("/random-image")
+    public ResponseEntity<Resource> getRandomImage() {
         List<Resource> images = cache.getResources();
         if (images.isEmpty()) {
             return ResponseEntity.notFound().build();

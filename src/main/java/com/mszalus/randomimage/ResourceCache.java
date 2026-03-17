@@ -1,4 +1,4 @@
-package com.mszalus.dilbert;
+package com.mszalus.randomimage;
 
 import org.springframework.core.io.Resource;
 

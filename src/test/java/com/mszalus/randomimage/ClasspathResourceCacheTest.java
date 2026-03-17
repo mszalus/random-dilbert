@@ -1,4 +1,4 @@
-package com.mszalus.dilbert;
+package com.mszalus.randomimage;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
