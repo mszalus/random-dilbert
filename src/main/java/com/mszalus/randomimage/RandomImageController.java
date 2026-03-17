@@ -1,8 +1,9 @@
 package com.mszalus.randomimage;
 
-import jakarta.annotation.PostConstruct;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,17 +17,10 @@ import java.util.concurrent.ThreadLocalRandom;
 @RestController
 public class RandomImageController {
 
-    static final String IMAGE_PATTERN = "classpath:dilbert/**/*.gif";
-
     private final ResourceCache cache;
 
     public RandomImageController(ResourceCache cache) {
         this.cache = cache;
-    }
-
-    @PostConstruct
-    public void loadImages() throws IOException {
-        cache.load(IMAGE_PATTERN);
     }
 
     @GetMapping("/random-image")
@@ -37,15 +31,18 @@ public class RandomImageController {
         }
         Resource image = images.get(ThreadLocalRandom.current().nextInt(images.size()));
         String filename = image.getFilename() != null ? image.getFilename() : "";
+        MediaType mediaType = MediaTypeFactory.getMediaType(image)
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_GIF)
+                .cacheControl(CacheControl.noStore())
+                .contentType(mediaType)
                 .header("X-Filename", filename)
                 .body(image);
     }
 
     @PostMapping("/cache/purge")
     public ResponseEntity<Map<String, Object>> purgeCache() throws IOException {
-        List<Resource> images = cache.purge(IMAGE_PATTERN);
+        List<Resource> images = cache.purge();
         return ResponseEntity.ok(Map.of("status", "purged", "images", images.size()));
     }
 }

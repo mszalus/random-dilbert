@@ -27,14 +27,7 @@ class RandomImageControllerTest {
     }
 
     @Test
-    void loadImages_delegatesToCache() throws IOException {
-        controller.loadImages();
-
-        verify(cache).load(RandomImageController.IMAGE_PATTERN);
-    }
-
-    @Test
-    void getRandomImage_returnsImageWithGifContentType() {
+    void getRandomImage_returnsImageWithDetectedContentType() {
         when(cache.getResources()).thenReturn(List.of(
                 new ClassPathResource("dilbert/1989/a.gif")
         ));
@@ -63,8 +56,19 @@ class RandomImageControllerTest {
     }
 
     @Test
+    void getRandomImage_includesCacheControlNoStore() {
+        when(cache.getResources()).thenReturn(List.of(
+                new ClassPathResource("dilbert/1989/a.gif")
+        ));
+
+        ResponseEntity<Resource> response = controller.getRandomImage();
+
+        assertEquals("no-store", response.getHeaders().getCacheControl());
+    }
+
+    @Test
     void purgeCache_delegatesToCacheAndReturnsCount() throws IOException {
-        when(cache.purge(RandomImageController.IMAGE_PATTERN)).thenReturn(List.of(
+        when(cache.purge()).thenReturn(List.of(
                 new ClassPathResource("dilbert/1989/a.gif"),
                 new ClassPathResource("dilbert/1990/b.gif")
         ));

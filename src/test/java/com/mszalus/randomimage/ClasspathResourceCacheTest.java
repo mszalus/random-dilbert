@@ -24,7 +24,6 @@ class ClasspathResourceCacheTest {
     Path tempDir;
 
     private ResourcePatternResolver resolver;
-    private ClasspathResourceCache cache;
     private Path cacheFile;
 
     private Resource res1;
@@ -35,9 +34,7 @@ class ClasspathResourceCacheTest {
     void setUp() throws IOException {
         resolver = mock(ResourcePatternResolver.class);
         cacheFile = tempDir.resolve("resource-cache.txt");
-        cache = new ClasspathResourceCache(resolver, cacheFile.toString());
 
-        // Create real files so getURL() works
         Path f1 = tempDir.resolve("a.gif");
         Path f2 = tempDir.resolve("b.gif");
         Path f3 = tempDir.resolve("c.gif");
@@ -49,67 +46,77 @@ class ClasspathResourceCacheTest {
         res3 = new UrlResource(f3.toUri());
     }
 
+    private ClasspathResourceCache createCache() {
+        return new ClasspathResourceCache(resolver, cacheFile.toString(), PATTERN);
+    }
+
     // --- Scan path ---
 
     @Test
-    void load_scansClasspathWhenNoCacheExists() throws IOException {
+    void init_scansClasspathWhenNoCacheExists() throws IOException {
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{res1, res2});
 
-        List<Resource> result = cache.load(PATTERN);
+        ClasspathResourceCache cache = createCache();
+        cache.init();
 
-        assertEquals(2, result.size());
+        assertEquals(2, cache.getResources().size());
         verify(resolver).getResources(PATTERN);
     }
 
     @Test
-    void load_noResourcesFound_returnsEmptyList() throws IOException {
+    void init_noResourcesFound_returnsEmptyList() throws IOException {
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{});
 
-        assertTrue(cache.load(PATTERN).isEmpty());
+        ClasspathResourceCache cache = createCache();
+        cache.init();
+
+        assertTrue(cache.getResources().isEmpty());
     }
 
     @Test
-    void load_resolverThrows_propagatesException() throws IOException {
+    void init_resolverThrows_propagatesException() throws IOException {
         when(resolver.getResources(PATTERN)).thenThrow(new IOException("scan failed"));
 
-        assertThrows(IOException.class, () -> cache.load(PATTERN));
+        ClasspathResourceCache cache = createCache();
+        assertThrows(IOException.class, cache::init);
     }
 
     // --- Cache write ---
 
     @Test
-    void load_writesCacheFileAfterScan() throws IOException {
+    void init_writesCacheFileAfterScan() throws IOException {
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{res1, res2});
 
-        cache.load(PATTERN);
+        ClasspathResourceCache cache = createCache();
+        cache.init();
 
         assertTrue(Files.exists(cacheFile));
         List<String> lines = Files.readAllLines(cacheFile);
         assertEquals(2, lines.size());
-        // Cache stores full URLs
         assertTrue(lines.stream().allMatch(l -> l.startsWith("file:/")));
     }
 
     // --- Cache read ---
 
     @Test
-    void load_usesCacheWhenPresent_skipsResolver() throws IOException {
-        // Pre-populate cache with valid file URLs
+    void init_usesCacheWhenPresent_skipsResolver() throws IOException {
         Files.writeString(cacheFile,
                 res1.getURL() + "\n" + res2.getURL() + "\n");
 
-        List<Resource> result = cache.load(PATTERN);
+        ClasspathResourceCache cache = createCache();
+        cache.init();
 
         verify(resolver, never()).getResources(any());
-        assertEquals(2, result.size());
+        assertEquals(2, cache.getResources().size());
     }
 
     @Test
-    void load_emptyCacheFile_fallsBackToScan() throws IOException {
+    void init_emptyCacheFile_fallsBackToScan() throws IOException {
         Files.writeString(cacheFile, "\n");
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{res1});
 
-        cache.load(PATTERN);
+        ClasspathResourceCache cache = createCache();
+        cache.init();
 
         verify(resolver).getResources(PATTERN);
         assertEquals(1, cache.getResources().size());
@@ -118,37 +125,39 @@ class ClasspathResourceCacheTest {
     // --- Cache roundtrip with special characters ---
 
     @Test
-    void load_roundtripsSpecialCharactersCorrectly() throws IOException {
+    void init_roundtripsSpecialCharactersCorrectly() throws IOException {
         Path special = tempDir.resolve("boss's file (1).gif");
         Files.write(special, new byte[]{0});
         Resource specialRes = new UrlResource(special.toUri());
 
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{specialRes});
 
-        // Scan → write cache
-        cache.load(PATTERN);
+        ClasspathResourceCache cache = createCache();
+        cache.init();
         assertTrue(Files.exists(cacheFile));
 
         // Reconstruct from cache
-        ClasspathResourceCache freshCache = new ClasspathResourceCache(resolver, cacheFile.toString());
-        List<Resource> fromCache = freshCache.load(PATTERN);
+        ClasspathResourceCache freshCache = new ClasspathResourceCache(resolver, cacheFile.toString(), PATTERN);
+        freshCache.init();
 
-        assertEquals(1, fromCache.size());
-        assertTrue(fromCache.get(0).exists());
-        verify(resolver, times(1)).getResources(any()); // only the first cache called the resolver
+        assertEquals(1, freshCache.getResources().size());
+        assertTrue(freshCache.getResources().get(0).exists());
+        verify(resolver, times(1)).getResources(any());
     }
 
     // --- getResources ---
 
     @Test
-    void getResources_beforeLoad_returnsEmptyList() {
+    void getResources_beforeInit_returnsEmptyList() {
+        ClasspathResourceCache cache = createCache();
         assertTrue(cache.getResources().isEmpty());
     }
 
     @Test
-    void getResources_afterLoad_returnsSameList() throws IOException {
+    void getResources_afterInit_returnsSameList() throws IOException {
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{res1});
-        cache.load(PATTERN);
+        ClasspathResourceCache cache = createCache();
+        cache.init();
 
         assertSame(cache.getResources(), cache.getResources());
         assertEquals(1, cache.getResources().size());
@@ -159,13 +168,13 @@ class ClasspathResourceCacheTest {
     @Test
     void purge_deletesCacheReScansAndRewrites() throws IOException {
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{res1});
-        cache.load(PATTERN);
+        ClasspathResourceCache cache = createCache();
+        cache.init();
         assertTrue(Files.exists(cacheFile));
 
-        // Simulate new content added
         when(resolver.getResources(PATTERN)).thenReturn(new Resource[]{res1, res2, res3});
 
-        List<Resource> result = cache.purge(PATTERN);
+        List<Resource> result = cache.purge();
 
         assertEquals(3, result.size());
         assertEquals(3, cache.getResources().size());

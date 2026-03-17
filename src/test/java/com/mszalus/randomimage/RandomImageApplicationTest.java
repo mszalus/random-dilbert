@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
@@ -24,10 +23,9 @@ class RandomImageApplicationTest {
     }
 
     @Test
-    void randomImage_returns200WithGif() throws Exception {
+    void randomImage_returns200() throws Exception {
         mockMvc.perform(get("/random-image"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_GIF));
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -39,8 +37,8 @@ class RandomImageApplicationTest {
     @Test
     void index_containsTitleAndButton() throws Exception {
         mockMvc.perform(get("/"))
-                .andExpect(content().string(containsString("Random Dilbert")))
-                .andExpect(content().string(containsString("Load 5 Random Comics")));
+                .andExpect(content().string(containsString("Random Image")))
+                .andExpect(content().string(containsString("Load 5 Random Images")));
     }
 
     @Test
