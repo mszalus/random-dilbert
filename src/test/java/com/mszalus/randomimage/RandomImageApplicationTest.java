@@ -1,10 +1,9 @@
-package com.mszalus.dilbert;
+package com.mszalus.randomimage;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
@@ -14,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class RandomDilbertApplicationTest {
+class RandomImageApplicationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -24,10 +23,9 @@ class RandomDilbertApplicationTest {
     }
 
     @Test
-    void randomDilbertLocal_returns200WithGif() throws Exception {
-        mockMvc.perform(get("/random-dilbert-local"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_GIF));
+    void randomImage_returns200() throws Exception {
+        mockMvc.perform(get("/random-image"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -39,15 +37,15 @@ class RandomDilbertApplicationTest {
     @Test
     void index_containsTitleAndButton() throws Exception {
         mockMvc.perform(get("/"))
-                .andExpect(content().string(containsString("Random Dilbert")))
-                .andExpect(content().string(containsString("Load 5 Random Comics")));
+                .andExpect(content().string(containsString("Random Image")))
+                .andExpect(content().string(containsString("Load 5 Random Images")));
     }
 
     @Test
     void index_containsGalleryAndApiEndpoint() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(content().string(containsString("id=\"gallery\"")))
-                .andExpect(content().string(containsString("/random-dilbert-local")));
+                .andExpect(content().string(containsString("/random-image")));
     }
 
     @Test

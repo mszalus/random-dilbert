@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Random Dilbert</title>
+    <title>Random Image</title>
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -61,6 +61,7 @@
             box-shadow: 0 3px 12px rgba(0,0,0,0.1);
             overflow: hidden;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
             min-height: 110px;
@@ -107,21 +108,29 @@
     </style>
 </head>
 <body>
-    <h1>🎲 Random Dilbert</h1>
+    <h1>&#127922; Random Image</h1>
     <p class="subtitle">Serving from local archive</p>
-    <button id="loadBtn">Load 5 Random Comics</button>
+    <button id="loadBtn">Load 5 Random Images</button>
     <div id="gallery"></div>
 
     <script>
+        const COUNT   = 5;
         const btn     = document.getElementById('loadBtn');
         const gallery = document.getElementById('gallery');
+
+        function revokeGalleryBlobs() {
+            gallery.querySelectorAll('img').forEach(img => {
+                if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+            });
+        }
 
         btn.addEventListener('click', () => {
             btn.disabled    = true;
             btn.textContent = 'Loading\u2026';
+            revokeGalleryBlobs();
             gallery.innerHTML = '';
 
-            const cards = Array.from({ length: 5 }, () => {
+            const cards = Array.from({ length: COUNT }, () => {
                 const card = document.createElement('div');
                 card.className = 'comic-card';
                 card.innerHTML = '<div class="placeholder"><div class="spinner"></div><span>Loading\u2026</span></div>';
@@ -129,17 +138,19 @@
                 return card;
             });
 
-            const loads = cards.map((card, i) =>
-                fetch('/random-dilbert-local?_=' + Date.now() + '_' + i)
+            const loads = cards.map((card) =>
+                fetch('/random-image')
                     .then(resp => {
                         if (!resp.ok) throw new Error();
                         const filename = decodeURIComponent(resp.headers.get('X-Filename') || '')
-                                .replace(/\.gif$/i, '');
+                                .replace(/\.[^.]+$/, '');
                         return resp.blob().then(blob => ({ blob, filename }));
                     })
                     .then(({ blob, filename }) => {
                         const img = new Image();
-                        img.src = URL.createObjectURL(blob);
+                        const blobUrl = URL.createObjectURL(blob);
+                        img.onload = () => URL.revokeObjectURL(blobUrl);
+                        img.src = blobUrl;
                         card.innerHTML = '';
                         const cap = document.createElement('div');
                         cap.className = 'caption';
@@ -154,7 +165,7 @@
 
             Promise.all(loads).then(() => {
                 btn.disabled    = false;
-                btn.textContent = 'Load 5 Random Comics';
+                btn.textContent = 'Load ' + COUNT + ' Random Images';
             });
         });
     </script>

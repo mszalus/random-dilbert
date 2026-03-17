@@ -1,5 +1,6 @@
-package com.mszalus.dilbert;
+package com.mszalus.randomimage;
 
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,13 +11,15 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * File-backed cache for classpath resource scans.
- * Stores resolved resource paths in a plain-text file (one per line)
+ * Stores resolved resource URLs in a plain-text file (one per line)
  * so that expensive classpath scanning is only performed once.
  */
 @Component
@@ -26,70 +29,67 @@ public class ClasspathResourceCache implements ResourceCache {
 
     private final ResourcePatternResolver resolver;
     private final Path cachePath;
+    private final String pattern;
     private volatile List<Resource> resources = List.of();
 
     public ClasspathResourceCache(
             ResourcePatternResolver resolver,
-            @Value("${resource.cache.path:${user.home}/.app-cache/resource-cache.txt}") String cacheFilePath) {
+            @Value("${resource.cache.path:${user.home}/.app-cache/resource-cache.txt}") String cacheFilePath,
+            @Value("${resource.pattern:classpath:images/**/*}") String pattern) {
         this.resolver = resolver;
         this.cachePath = Path.of(cacheFilePath);
+        this.pattern = pattern;
     }
 
-    /**
-     * Loads resources matching the given classpath pattern.
-     * Reads from cache file if available, otherwise scans the classpath and writes the cache.
-     */
-    public List<Resource> load(String classpathPattern) throws IOException {
+    @PostConstruct
+    void init() throws IOException {
+        load();
+    }
+
+    private void load() throws IOException {
         List<Resource> fromCache = readCache();
         if (!fromCache.isEmpty()) {
             resources = fromCache;
             log.info("Loaded {} resources from cache '{}'", resources.size(), cachePath);
-            return resources;
+            return;
         }
 
-        resources = scan(classpathPattern);
+        resources = scan();
         if (resources.isEmpty()) {
-            log.warn("No resources found for pattern '{}'", classpathPattern);
+            log.warn("No resources found for pattern '{}'", pattern);
         } else {
             writeCache(resources);
-            log.info("Scanned and cached {} resources for pattern '{}'", resources.size(), classpathPattern);
+            log.info("Scanned and cached {} resources for pattern '{}'", resources.size(), pattern);
         }
-        return resources;
     }
 
-    /**
-     * Returns the currently loaded resources.
-     */
+    @Override
     public List<Resource> getResources() {
         return resources;
     }
 
-    /**
-     * Purges the cache file, re-scans the classpath, and writes a fresh cache.
-     */
-    public List<Resource> purge(String classpathPattern) throws IOException {
+    @Override
+    public List<Resource> purge() throws IOException {
         Files.deleteIfExists(cachePath);
-        resources = scan(classpathPattern);
+        resources = scan();
         writeCache(resources);
         log.info("Cache purged, re-scanned {} resources", resources.size());
         return resources;
     }
 
-    List<Resource> scan(String classpathPattern) throws IOException {
-        return Arrays.stream(resolver.getResources(classpathPattern)).toList();
+    List<Resource> scan() throws IOException {
+        return Arrays.stream(resolver.getResources(pattern)).toList();
     }
 
     private List<Resource> readCache() {
         try {
-            if (!Files.exists(cachePath)) {
-                return List.of();
-            }
-            List<Resource> cached = Files.readAllLines(cachePath).stream()
+            return Files.readAllLines(cachePath).stream()
                     .filter(line -> !line.isBlank())
                     .map(this::toUrlResource)
-                    .filter(r -> r != null)
+                    .filter(Objects::nonNull)
                     .toList();
-            return cached.isEmpty() ? List.of() : cached;
+        } catch (NoSuchFileException e) {
+            return List.of();
         } catch (IOException e) {
             log.warn("Failed to read cache file '{}', will re-scan", cachePath, e);
             return List.of();
@@ -101,7 +101,7 @@ public class ClasspathResourceCache implements ResourceCache {
             Files.createDirectories(cachePath.getParent());
             List<String> urls = resources.stream()
                     .map(this::toUrl)
-                    .filter(u -> u != null)
+                    .filter(Objects::nonNull)
                     .toList();
             Files.write(cachePath, urls);
         } catch (IOException e) {
@@ -113,6 +113,7 @@ public class ClasspathResourceCache implements ResourceCache {
         try {
             return resource.getURL().toString();
         } catch (IOException e) {
+            log.warn("Failed to resolve URL for resource {}", resource, e);
             return null;
         }
     }
@@ -121,6 +122,7 @@ public class ClasspathResourceCache implements ResourceCache {
         try {
             return new UrlResource(url);
         } catch (Exception e) {
+            log.warn("Failed to create resource from URL '{}'", url, e);
             return null;
         }
     }
