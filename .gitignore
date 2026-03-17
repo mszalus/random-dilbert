@@ -1,0 +1,7 @@
+target/
+.idea/
+*.iml
+.claude/
+
+# Dilbert comic strips (copyrighted content)
+src/main/resources/dilbert/
